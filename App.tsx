@@ -144,7 +144,41 @@ const SideMenu: React.FC<{
   onSelect: (id: string) => void;
   isOpen: boolean;
   onClose: () => void;
-}> = ({ history, selectedId, onSelect, isOpen, onClose }) => {
+  onUpdateTitle: (id: string, newTitle: string) => void;
+}> = ({ history, selectedId, onSelect, isOpen, onClose, onUpdateTitle }) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editingId && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [editingId]);
+
+  const handleDoubleClick = (id: string, currentTitle: string) => {
+    setEditingId(id);
+    setEditText(currentTitle);
+  };
+
+  const handleSave = () => {
+    if (editingId && editText.trim()) {
+      onUpdateTitle(editingId, editText.trim());
+    }
+    setEditingId(null);
+    setEditText('');
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSave();
+    } else if (e.key === 'Escape') {
+      setEditingId(null);
+      setEditText('');
+    }
+  };
+
   return (
     <>
       <aside className={`fixed top-0 left-0 z-40 w-72 h-screen bg-white border-r border-gray-200 transform transition-transform lg:translate-x-0 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
@@ -164,15 +198,33 @@ const SideMenu: React.FC<{
             <ul className="space-y-1" aria-label="Translation history">
               {history.map(item => (
                 <li key={item.id}>
-                  <a
-                    href="#"
-                    onClick={(e) => { e.preventDefault(); onSelect(item.id); }}
-                    className={`flex items-center p-2 text-gray-900 rounded-lg transition-colors duration-200 ${selectedId === item.id ? 'bg-blue-100 font-semibold' : 'hover:bg-gray-100'}`}
-                    aria-current={selectedId === item.id ? 'page' : undefined}
-                  >
-                    <DocumentIcon className="w-5 h-5 text-gray-500 flex-shrink-0" />
-                    <span className="ml-3 truncate">{item.fileName}</span>
-                  </a>
+                  {editingId === item.id ? (
+                     <div className="flex items-center p-2 text-gray-900 rounded-lg bg-blue-100">
+                        <DocumentIcon className="w-5 h-5 text-gray-500 flex-shrink-0" />
+                        <input
+                          ref={inputRef}
+                          type="text"
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                          onBlur={handleSave}
+                          onKeyDown={handleKeyDown}
+                          className="ml-3 w-full bg-white border border-blue-500 rounded px-1 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          aria-label={`'${item.fileName}' 제목 수정`}
+                        />
+                      </div>
+                  ) : (
+                    <a
+                      href="#"
+                      onClick={(e) => { e.preventDefault(); onSelect(item.id); }}
+                      onDoubleClick={() => handleDoubleClick(item.id, item.fileName)}
+                      className={`flex items-center p-2 text-gray-900 rounded-lg transition-colors duration-200 ${selectedId === item.id ? 'bg-blue-100 font-semibold' : 'hover:bg-gray-100'}`}
+                      aria-current={selectedId === item.id ? 'page' : undefined}
+                      title={`"${item.fileName}" (더블 클릭하여 수정)`}
+                    >
+                      <DocumentIcon className="w-5 h-5 text-gray-500 flex-shrink-0" />
+                      <span className="ml-3 truncate">{item.fileName}</span>
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>
@@ -270,6 +322,17 @@ const App: React.FC = () => {
       setIsMenuOpen(false);
     }
   }, [translationHistory]);
+  
+  const handleUpdateTitle = useCallback((id: string, newTitle: string) => {
+    setTranslationHistory(prev =>
+      prev.map(item =>
+        item.id === id ? { ...item, fileName: newTitle } : item
+      )
+    );
+    if (selectedHistoryId === id) {
+      setCurrentFileName(newTitle);
+    }
+  }, [selectedHistoryId]);
 
   const renderContent = () => {
     switch (status) {
@@ -294,6 +357,7 @@ const App: React.FC = () => {
         onSelect={handleSelectHistory}
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
+        onUpdateTitle={handleUpdateTitle}
       />
       <div className="flex-1 flex flex-col lg:ml-72 min-w-0">
         <header className="p-4 lg:hidden">
