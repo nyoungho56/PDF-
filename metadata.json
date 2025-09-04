@@ -1,0 +1,5 @@
+{
+  "name": "PDF 번역기",
+  "description": "Upload a PDF file to have its text content automatically extracted and translated into Korean using the Gemini API. The translated text is displayed with its original formatting preserved.",
+  "requestFramePermissions": []
+}
